@@ -25,6 +25,7 @@
 #include "lauxlib.h"
 #include "lualib.h"
 #include "llimits.h"
+#include "lstate.h"
 
 
 /*
@@ -363,6 +364,9 @@ typedef struct MatchState {
   const char *p_end;  /* end ('\0') of pattern */
   lua_State *L;
   int matchdepth;  /* control for recursive depth (to avoid C stack overflow) */
+#ifdef PATTERN_LIMIT
+  lua_Integer pattern_limit;  /* bound running time (0 == no bound) */
+#endif
   int level;  /* total number of captures (finished or unfinished) */
   struct {
     const char *init;
@@ -572,6 +576,12 @@ static const char *match_capture (MatchState *ms, const char *s, int l) {
 static const char *match (MatchState *ms, const char *s, const char *p) {
   if (l_unlikely(ms->matchdepth-- == 0))
     luaL_error(ms->L, "pattern too complex");
+#ifdef PATTERN_LIMIT
+	// If it was greater than 0 but now it's 0, error.  If it starts
+	// at 0 it will never decrement (so no write cycle).
+  if (l_unlikely(ms->pattern_limit && (--ms->pattern_limit == 0)))
+    luaL_error(ms->L, "pattern ran too long");
+#endif
   init: /* using goto to optimize tail recursion */
   if (p != ms->p_end) {  /* end of pattern? */
     switch (*p) {
@@ -766,6 +776,9 @@ static void prepstate (MatchState *ms, lua_State *L,
   ms->src_init = s;
   ms->src_end = s + ls;
   ms->p_end = p + lp;
+#ifdef PATTERN_LIMIT
+  ms->pattern_limit = G(L)->pattern_limit;
+#endif
 }
 
 
@@ -992,6 +1005,17 @@ static int str_gsub (lua_State *L) {
   return 2;
 }
 
+#ifdef PATTERN_LIMIT
+static int str_pattern_limit (lua_State *L) {
+  if(lua_isnoneornil(L, 1)){
+	lua_pushinteger(L, G(L)->pattern_limit);
+	return 1;
+  } else {
+	G(L)->pattern_limit = luaL_checkinteger(L, 1);
+	return 0;
+  }
+}
+#endif
 /* }====================================================== */
 
 
@@ -1871,6 +1895,9 @@ static const luaL_Reg strlib[] = {
   {"pack", str_pack},
   {"packsize", str_packsize},
   {"unpack", str_unpack},
+#ifdef PATTERN_LIMIT
+  {"pattern_limit",str_pattern_limit},
+#endif
   {NULL, NULL}
 };
 

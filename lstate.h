@@ -369,6 +369,9 @@ typedef struct global_State {
   lua_WarnFunction warnf;  /* warning function */
   void *ud_warn;         /* auxiliary data to 'warnf' */
   LX mainth;  /* main thread of this state */
+#ifdef PATTERN_LIMIT
+  lua_Integer pattern_limit;	// limit regex steps
+#endif
 } global_State;
 
 

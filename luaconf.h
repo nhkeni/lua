@@ -12,6 +12,7 @@
 #include <stddef.h>
 
 
+#define PATTERN_LIMIT
 /*
 ** ===================================================================
 ** General Configuration File for Lua
